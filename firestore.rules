@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function belongsToCollege(collegeId) {
+      return isSignedIn() && request.auth.token.collegeId == collegeId;
+    }
+
+    function role() {
+      return request.auth.token.role;
+    }
+
+    function isAdmin(collegeId) {
+      return belongsToCollege(collegeId) && role() == 'admin';
+    }
+
+    function isFaculty(collegeId) {
+      return belongsToCollege(collegeId) && (role() == 'faculty' || role() == 'admin');
+    }
+
+    match /colleges/{collegeId} {
+      allow read: if belongsToCollege(collegeId);
+      allow write: if isAdmin(collegeId);
+
+      match /users/{uid} {
+        allow read: if isAdmin(collegeId) || (belongsToCollege(collegeId) && request.auth.uid == uid);
+        allow create, delete: if isAdmin(collegeId);
+        allow update: if isAdmin(collegeId) || (
+          belongsToCollege(collegeId) &&
+          request.auth.uid == uid &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'collegeId'])
+        );
+      }
+
+      match /departments/{departmentId} {
+        allow read: if belongsToCollege(collegeId);
+        allow write: if isAdmin(collegeId);
+      }
+
+      match /classes/{classId} {
+        allow read: if belongsToCollege(collegeId);
+        allow write: if isAdmin(collegeId);
+      }
+
+      match /subjects/{subjectId} {
+        allow read: if belongsToCollege(collegeId);
+        allow write: if isAdmin(collegeId);
+      }
+
+      match /attendanceRecords/{recordId} {
+        allow read: if isFaculty(collegeId) || (
+          belongsToCollege(collegeId) && resource.data.studentId == request.auth.uid
+        );
+        allow create, update: if isFaculty(collegeId);
+        allow delete: if isAdmin(collegeId);
+      }
+
+      match /timetables/{timetableId} {
+        allow read: if belongsToCollege(collegeId);
+        allow write: if isAdmin(collegeId);
+      }
+
+      match /assignments/{assignmentId} {
+        allow read: if belongsToCollege(collegeId);
+        allow create, update: if isFaculty(collegeId);
+        allow delete: if isAdmin(collegeId);
+      }
+
+      match /announcements/{announcementId} {
+        allow read: if belongsToCollege(collegeId);
+        allow create, update: if isFaculty(collegeId);
+        allow delete: if isAdmin(collegeId);
+      }
+
+      match /events/{eventId} {
+        allow read: if belongsToCollege(collegeId);
+        allow create, update, delete: if isAdmin(collegeId) || isFaculty(collegeId);
+      }
+
+      match /aiInsights/{insightId} {
+        allow read: if belongsToCollege(collegeId) && resource.data.uid == request.auth.uid;
+        allow write: if false; // Written exclusively by trusted backend Cloud Functions
+      }
+    }
+  }
+}

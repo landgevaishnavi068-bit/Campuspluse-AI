@@ -1,0 +1,6 @@
+{
+  "name": "CampusPulse AI",
+  "description": "One Campus. One Platform. Infinite Possibilities. An AI-powered centralized campus management platform for students, faculty, and administrators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
